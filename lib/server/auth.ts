@@ -1,42 +1,36 @@
-import bcrypt from "bcrypt";
 import NextAuth from "next-auth";
 import { PrismaAdapter } from "@auth/prisma-adapter";
-import { prisma } from "./prisma";
+import { prisma } from "../db/prisma";
+import { schema } from "../schema";
 import Credentials from "next-auth/providers/credentials";
+import { verifyPassword } from "./passwordHandler";
 
-export async function hashPassword(password: string) {
-  return bcrypt.hash(password, 10);
-}
-
-export async function verifyPassword(password: string, hashedPassword: string) {
-  return bcrypt.compare(password, hashedPassword);
-}
-
-const { handlers, signIn, signOut, auth } = NextAuth({
+export const { handlers, signIn, signOut, auth } = NextAuth({
   adapter: PrismaAdapter(prisma),
   providers: [
     Credentials({
       credentials: {
-        email: { label: "Email", type: "text" },
-        password: { label: "Password", type: "password" },
+        email: {},
+        password: {},
       },
-      async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) return null;
-
+      authorize: async (credentials) => {
+        const validatedCredentials = schema.parse(credentials);
         const user = await prisma.user.findUnique({
-          where: { email: credentials.email },
+          where: {
+            email: validatedCredentials.email,
+          },
         });
-
-        if (!user) return null;
-
-        const isValid = await verifyPassword(
-          credentials.password,
+        if (!user) {
+          throw new Error("Invalid credentials.");
+        }
+        const validPassword = await verifyPassword(
+          validatedCredentials.password,
           user.password
         );
-
-        if (!isValid) return null;
-
-        return { id: user.id.toString(), email: user.email };
+        if (!validPassword) {
+          throw new Error("Invalid credentials.");
+        }
+        return user;
       },
     }),
   ],
@@ -47,6 +41,47 @@ const { handlers, signIn, signOut, auth } = NextAuth({
     signIn: "/login",
   },
   secret: process.env.AUTH_SECRET,
+  callbacks: {
+    session({ session, user }) {
+      session.user.id = user.id;
+      return session;
+    },
+  },
 });
-export { auth, signIn, signOut };
-export const { GET, POST } = handlers;
+
+// const { handlers, signIn, signOut, auth } = NextAuth({
+//   adapter: PrismaAdapter(prisma),
+//   providers: [
+//     Credentials({
+//       credentials: {
+//         email: { label: "Email", type: "text" },
+//         password: { label: "Password", type: "password" },
+//       },
+//       async authorize(credentials) {
+//         if (!credentials?.email || !credentials?.password) return null;
+
+//         const user = await prisma.user.findUnique({
+//           where: { email: credentials.email },
+//         });
+
+//         if (!user) return null;
+
+//         const isValid = await verifyPassword(
+//           credentials.password,
+//           user.password
+//         );
+
+//         if (!isValid) return null;
+
+//         return { id: user.id.toString(), email: user.email };
+//       },
+//     }),
+//   ],
+//   session: {
+//     strategy: "database",
+//   },
+//   pages: {
+//     signIn: "/login",
+//   },
+//   secret: process.env.AUTH_SECRET,
+// });

@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/server/prisma";
+import { prisma } from "@/lib/db/prisma";
 export async function addParty(data: { partyName: string }) {
   return prisma.party.create({
     data,

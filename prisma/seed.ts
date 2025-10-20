@@ -1,6 +1,6 @@
 import { hashPassword } from "@/lib/server/auth";
 import { Prisma } from "@/app/generated/prisma";
-import { prisma } from "@/lib/server/prisma";
+import { prisma } from "@/lib/db/prisma";
 import { users, persons } from "./data";
 
 async function loadUsers(users: Prisma.UserCreateInput[]) {
