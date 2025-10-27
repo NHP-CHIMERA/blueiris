@@ -1,7 +1,7 @@
 import NextAuth from "next-auth";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "../db/prisma";
-import { schema } from "../schema";
+import { userLoginSchema } from "../schema";
 import Credentials from "next-auth/providers/credentials";
 import { verifyPassword } from "./passwordHandler";
 
@@ -14,7 +14,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: {},
       },
       authorize: async (credentials) => {
-        const validatedCredentials = schema.parse(credentials);
+        const validatedCredentials = userLoginSchema.parse(credentials);
         const user = await prisma.user.findUnique({
           where: {
             email: validatedCredentials.email,
@@ -35,7 +35,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
   session: {
-    strategy: "database",
+    strategy: "jwt",
+    // strategy: "database",
   },
   pages: {
     signIn: "/login",
